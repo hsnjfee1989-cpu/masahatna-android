@@ -37,6 +37,12 @@ export default function Chat() {
   const labels = Object.fromEntries((data.words || []).map((w) => [String(w.id), t(w.label)]));
   const pn = data.partner?.name || t('شريكك');
   useEffect(() => { setTimeout(toBottom, 30); }, [msgs.length]);
+  // الرسايل يلي ما انقرت: منحفظ آخر مرة فتحت الشات قبل ما ينفتح، ومنحط خط وزر بياخدك لعندها
+  const [seenAt] = useState(() => { try { return localStorage.getItem('mz-seen-chat-' + data.me.id) || ''; } catch { return ''; } });
+  const unread = msgs.filter((m) => m.sender !== data.me.id && !m.deleted && m.kind !== 'love' && m.created_at > seenAt);
+  const firstUnread = unread.length ? unread[0].id : null;
+  const [chip, setChip] = useState(true);
+  const goUnread = () => { const el = document.getElementById('unread-mark'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); setChip(false); };
   let lastDay = '';
   return (
     <div style={{ padding: '4px 12px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -47,6 +53,7 @@ export default function Chat() {
         const badge = Object.entries(m.counts || {}).filter(([k]) => labels[k]).map(([k, v]) => '+' + v + ' ' + labels[k]).join(' · ');
         return (
           <React.Fragment key={m.id}>
+            {m.id === firstUnread && <div id="unread-mark" className="unreadline"><span>{t('رسايل ما قريتها')}</span></div>}
             {showDay && <div style={{ alignSelf: 'center', background: 'var(--line)', padding: '1px 12px', borderRadius: 10, fontSize: 12, fontWeight: 700 }}>{d === todayBeirut() ? t('اليوم') : d}</div>}
             <div className="msg" style={{ alignSelf: mine ? 'flex-start' : 'flex-end' }} {...hold(m)}>
               {m.deleted && <div className="bubble delmsg" style={{ background: mine ? 'var(--w)' : 'var(--bub2)' }}>🚫 {mine ? t('حذفت هالرسالة') : t('انحذفت هالرسالة')}<div className="mut" style={{ fontSize: 11 }}>{timeOf(m.created_at)}</div></div>}
@@ -79,6 +86,7 @@ export default function Chat() {
           </React.Fragment>
         );
       })}
+      {firstUnread && chip && <button className="unreadchip" onClick={goUnread}>↑ {unread.length === 1 ? t('رسالة وحدة ما قريتها') : t('{n} رسايل ما قريتها', { n: unread.length })}</button>}
     </div>
   );
 }

@@ -9,7 +9,7 @@ import Dock from './screens/Dock.jsx';
 import { isNative, showRewarded } from './lib/native.js';
 import { LockScreen, ChangePin, E2EGate, Privacy } from './screens/Security.jsx';
 import { lockOn, lockOff } from './lib/lock.js';
-import { FRAMES, HEARTS, ICON, img, capOf, capImg } from './lib/catalog.js';
+import { HEART_BOX, FRAME_HOLE, FRAMES, HEARTS, ICON, img, capOf, capImg } from './lib/catalog.js';
 import { t, isRTL, applyLang, lang, itemName } from './i18n/index.js';
 import Auth from './screens/Auth.jsx';
 import Link from './screens/Link.jsx';
@@ -97,6 +97,16 @@ export default function App() {
     document.addEventListener('visibilitychange', f);
     return () => document.removeEventListener('visibilitychange', f);
   }, []);
+  // الكيبورد: لما حدا يكتب عالتلفون منخبّي الشريط تحت
+  const [kbd, setKbd] = useState(false);
+  useEffect(() => {
+    if (!window.matchMedia || !window.matchMedia('(pointer: coarse)').matches) return;
+    const ed = (el) => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'file', 'range'].includes(el.type)));
+    const on = (e) => { if (ed(e.target)) setKbd(true); };
+    const off = () => setTimeout(() => setKbd(ed(document.activeElement)), 50);
+    document.addEventListener('focusin', on); document.addEventListener('focusout', off);
+    return () => { document.removeEventListener('focusin', on); document.removeEventListener('focusout', off); };
+  }, []);
   // الرسايل يلي انحذفت عند الطرفين (بتوصل مع حالة الشات)
   useEffect(() => {
     const del = chatSt && chatSt.del; if (!del || !del.length) return;
@@ -155,16 +165,16 @@ export default function App() {
     const r = await run(() => api.buy(type, id));
     if (!r) return false;
     await refresh();
-    say(pr === 'ad' ? t('شفت إعلان وتفتّح إلك') : /^\d+$/.test(pr) ? t('اشتريته بـ {n} عملة', { n: pr }) : t('صار عندك'));
+    say(pr === 'ad' ? t('شفت إعلان وتفتّح إلك') : /^\d+$/.test(pr) ? t('اشتريته بـ {n} عملة', { n: pr }) : pr === 'plus' ? t('تفعّل من اشتراك Plus') : t('صار إلك، ببلاش'));
     return true;
   }, [data, run, refresh, say, watchAd]);
 
   useEffect(() => { const f = () => setSeenTick((x) => x + 1); window.addEventListener('mz-seen', f); return () => window.removeEventListener('mz-seen', f); }, []);
   // آخر مرة فتحت الشات: الرسايل الجديدة بتبين رقم على زر الشات
-  useEffect(() => { if (screen === 'chat' && msgs.length) { try { localStorage.setItem('mz-seen-chat', msgs[msgs.length - 1].created_at); } catch {} setSeenTick((x) => x + 1); } }, [screen, msgs]);
+  useEffect(() => { if (screen === 'chat' && msgs.length) { try { localStorage.setItem('mz-seen-chat-' + data?.me?.id, msgs[msgs.length - 1].created_at); } catch {} setSeenTick((x) => x + 1); } }, [screen, msgs]);
   const badges = useMemo(() => {
     const me = data?.me?.id; if (!me) return {};
-    const seen = (() => { try { return localStorage.getItem('mz-seen-chat') || ''; } catch { return ''; } })();
+    const seen = (() => { try { return localStorage.getItem('mz-seen-chat-' + me) || ''; } catch { return ''; } })();
     const op = opened();
     return {
       chat: msgs.filter((m) => m.sender !== me && ((m.kind !== 'love' && m.created_at > seen) || (m.kind === 'love' && !op.includes(m.id)))).length
@@ -211,7 +221,7 @@ export default function App() {
 
   return (
     <Ctx.Provider value={ctx}>
-      <div className="app" dir={isRTL() ? 'rtl' : 'ltr'}>
+      <div className={"app" + (kbd ? " kbd" : "")} dir={isRTL() ? "rtl" : "ltr"}>
         <div className={'scroll' + (screen === 'chat' ? ' chatbg' : '')} id="main-scroll">
           {screen === 'chat' && <ChatBar />}
           {screen !== 'profile' && screen !== 'admin' && screen !== 'chat' && screen !== 'privacy' && <Header big={big} />}
@@ -302,12 +312,14 @@ function ChatBar() {
 }
 export function Avatar({ p, size, frameId }) {
   const f = FRAMES[frameId ?? 4] || FRAMES[4];
-  const ph = Math.round(2 * f[3] * size * 1.1), off = Math.round((size - ph) / 2);
+  // الصورة بتعبّي فتحة الإطار بالظبط (أكبر بشوي لتنزل تحت حفافه)
+  const [hr, hx, hy] = FRAME_HOLE[f[0]] || [f[3], 0, 0];
+  const ph = Math.round(2 * hr * size * 1.08), left = Math.round((size - ph) / 2 + hx * size), top = Math.round((size - ph) / 2 + hy * size);
   return (
     <>
       {p?.avatar_url
-        ? <img className="ph" src={p.avatar_url} alt={p.name} style={{ left: off, top: off, width: ph, height: ph }} />
-        : <span className="ph" style={{ left: off, top: off, width: ph, height: ph, fontSize: ph * 0.42 }}>{(p?.name || '?').trim().charAt(0)}</span>}
+        ? <img className="ph" src={p.avatar_url} alt={p.name} style={{ left, top, width: ph, height: ph }} />
+        : <span className="ph" style={{ left, top, width: ph, height: ph, fontSize: ph * 0.42 }}>{(p?.name || '?').trim().charAt(0)}</span>}
       <img className="fr" src={img(f[0])} alt="" />
     </>
   );
@@ -336,11 +348,29 @@ function SimpleTop() {
 export const Chevron = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E73C6E" strokeWidth="2.4" aria-hidden="true" style={{ transform: isRTL() ? 'none' : 'scaleX(-1)' }}><path d="M9 6l6 6-6 6" /></svg>;
 
 // ---------------- الرأس: الصور والإطارات وقلب الـ Streak ----------------
+// الكتابة جوّا القلب: بمحل الكتابة تبعه بالظبط، وعلى كذا سطر، والخط بيصغر لحاله ليساع
+function HeartText({ k, text, size }) {
+  const [l, tp, w, hh] = HEART_BOX[k] || [22, 36, 56, 26];
+  const lines = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 3);
+  const bw = (size * w) / 100, bh = (size * hh) / 100;
+  const longest = Math.max(1, ...lines.map((x) => [...x].length));
+  const fs = Math.max(6, Math.min(bh / (lines.length * 1.18), bw / (longest * 0.6), size * 0.15));
+  return (
+    <span className="hearttx" style={{ left: l + '%', top: tp + '%', width: w + '%', height: hh + '%', fontSize: fs }}>
+      {lines.map((x, i) => <span key={i} dir="auto">{x}</span>)}
+    </span>
+  );
+}
+
 function Header({ big }) {
   const { data, screen, go, prev, run, refresh, setPanel, say, api: a } = React.useContext(Ctx);
   const { me, partner, couple, taps } = data;
   const home = screen === 'home', chat = screen === 'chat';
-  const S = chat ? 92 : big ? 132 : 72, HS = chat ? 66 : big ? 96 : 50;
+  // المقاسات حسب عرض الشاشة، حتى ما يطلع شي برّا الطرف
+  const vw = Math.min(typeof window !== 'undefined' ? window.innerWidth : 390, 480) - 8;
+  const HS = chat ? 66 : big ? 116 : 50;
+  const S = chat ? 92 : big ? Math.max(96, Math.min(132, Math.floor((vw - HS - 6) / 2) - 4)) : 72;
+  const capW = Math.min(S + 34, Math.floor(vw / 2) - 8);
   const mine = taps.some((x) => x.user_id === me.id), his = taps.some((x) => x.user_id === partner?.id);
   const full = mine && his;
   const h = HEARTS[couple.heart_id] || HEARTS[0];
@@ -363,7 +393,7 @@ function Header({ big }) {
         <Avatar p={p} size={S} frameId={p?.frame_id} />
       </button>
       <div style={{ fontSize: chat ? 13 : big ? 15 : 13, fontWeight: 800 }}>{p?.name}{isMe ? ' (' + t('إنت') + ')' : ''}</div>
-      {big && (p?.caption || p?.cap_id ? <CapTag p={p} w={S + 34} onClick={() => go('profile', { who: isMe ? 'me' : 'partner' })} /> : isMe ? <button className="cap" onClick={() => go('profile', { who: 'me' })}>{t('اكتب كلمة...')}</button> : null)}
+      {big && (p?.caption || p?.cap_id ? <CapTag p={p} w={capW} onClick={() => go('profile', { who: isMe ? 'me' : 'partner' })} /> : isMe ? <button className="cap" onClick={() => go('profile', { who: 'me' })}>{t('اكتب كلمة...')}</button> : null)}
     </div>
   );
   return (
@@ -376,7 +406,7 @@ function Header({ big }) {
           <button onClick={tap} className={full || beating ? 'beat' : ''} aria-label={t('عبّي نصّك من القلب')} style={{ position: 'relative', width: HS, height: HS, border: 0, background: 'none', padding: 0 }}>
             <img className={'half' + (his ? '' : ' dim')} src={img(h[0])} alt="" style={{ clipPath: hisClip }} />
             <img className={'half' + (mine ? '' : ' dim')} src={img(h[0])} alt="" style={{ clipPath: myClip }} />
-            {writable && <span style={{ position: 'absolute', left: '18%', right: '18%', top: '38%', fontSize: big ? (couple.heart_mode === 'names' ? 10 : 13) : 7, fontWeight: 800, color: 'var(--deep)', lineHeight: 1.15, whiteSpace: 'pre-line', textAlign: 'center', overflow: 'hidden' }}>{text}</span>}
+            {writable && <HeartText k={h[0]} text={text} size={HS} />}
           </button>
           {big && <>
             <div className="row" style={{ gap: 3, fontSize: 13, fontWeight: 800, color: 'var(--deep)', marginTop: 2 }}>Streak {gap > 3 ? 0 : couple.streak}</div>
@@ -435,7 +465,7 @@ function HeartPanel() {
           <div className="row" style={{ gap: 6, marginTop: 8 }}>
             <button className={'pill ' + (c.heart_mode === 'names' ? '' : 'soft')} style={{ minHeight: 34, fontSize: 12 }} onClick={() => mode('names')}>{t('أسماءكن')}</button>
             <label className="sr" htmlFor="hw">{t('الكلمة جوّا القلب')}</label>
-            <input id="hw" className="input" style={{ minHeight: 34, fontSize: 13 }} maxLength={12} value={word} onChange={(e) => setWord(e.target.value)} placeholder={t('اكتب كلمة...')} />
+            <textarea id="hw" className="input" rows={Math.min(3, Math.max(1, word.split('\n').length))} style={{ minHeight: 34, fontSize: 13, padding: '6px 10px', resize: 'none', lineHeight: 1.4 }} maxLength={24} value={word} onChange={(e) => setWord(e.target.value.split('\n').slice(0, 3).join('\n'))} placeholder={t('اكتب كلمة... (Enter لسطر جديد)')} />
             <button className={'pill ' + (c.heart_mode === 'word' ? '' : 'soft')} style={{ minHeight: 34, fontSize: 12 }} onClick={() => mode('word')}>{t('حط الكلمة')}</button>
           </div>
         )}

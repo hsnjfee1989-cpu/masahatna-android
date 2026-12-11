@@ -120,7 +120,7 @@ export function makeMock() {
     async setHeart(id, mode, word) {
       const d = db(); const cid = myCouple(d); const pr = price('heart', id);
       if (pr !== 'free' && !d.owned.some((o) => o.owner === cid && o.item_type === 'heart' && o.item_id === id)) fail('not_owned');
-      Object.assign(d.couples[cid], { heart_id: id, heart_mode: mode || d.couples[cid].heart_mode, heart_word: (word || d.couples[cid].heart_word).slice(0, 12) });
+      Object.assign(d.couples[cid], { heart_id: id, heart_mode: mode || d.couples[cid].heart_mode, heart_word: ((word || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 3).join('\n') || d.couples[cid].heart_word).slice(0, 24) });
       save(d, { t: 'couple', cid }); return d.couples[cid];
     },
     async buy(type, id) {

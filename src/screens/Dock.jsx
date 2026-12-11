@@ -34,23 +34,27 @@ export default function Dock({ items, active, badges, hideBadge, onGo }) {
     const resize = () => {
       s.w = Math.max(280, root.current.clientWidth); svg.current.setAttribute('viewBox', `0 0 ${s.w} ${H}`);
       const dpr = Math.min(window.devicePixelRatio || 1, 2); canvas.current.width = Math.floor(s.w * dpr); canvas.current.height = Math.floor(148 * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const c = centerOf(activeRef.current); if (c != null) { s.target = c; s.cur = c; }
+      const c = centerOf(activeRef.current); if (c != null) { s.target = c; s.cur = c; } if (s.kick) { s.cur = s.target - 0.5; s.kick(); }
     };
     const path = (cx) => {
       const top = 30, dip = 38, sp = 52, l = Math.max(16, cx - sp), r = Math.min(s.w - 16, cx + sp);
       const rim = `M 0 ${top} L ${l.toFixed(1)} ${top} C ${(cx - sp * 0.52).toFixed(1)} ${top}, ${(cx - sp * 0.46).toFixed(1)} ${top + dip}, ${cx.toFixed(1)} ${top + dip} C ${(cx + sp * 0.46).toFixed(1)} ${top + dip}, ${(cx + sp * 0.52).toFixed(1)} ${top}, ${r.toFixed(1)} ${top} L ${s.w} ${top}`;
       return [rim, rim + ` L ${s.w} ${H} L 0 ${H} Z`];
     };
-    let raf;
+    let raf = 0;
+    // الحركة بتشتغل بس وقت في شي عم يتحرك، وبعدها بتوقف لتريّح التلفون
     const loop = () => {
+      raf = 0;
       s.vel = (s.vel + (s.target - s.cur) * 0.16) * 0.72; s.cur += s.vel;
       const [rim, f] = path(s.cur); fill.current.setAttribute('d', f); rimB.current.setAttribute('d', rim); rimG.current.setAttribute('d', rim); jewel.current.style.left = s.cur.toFixed(2) + 'px';
       ctx.clearRect(0, 0, s.w, 148);
       for (let i = s.sparks.length - 1; i >= 0; i--) { const p = s.sparks[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.04; p.life -= 0.028; if (p.life <= 0) { s.sparks.splice(i, 1); continue; }
         ctx.beginPath(); ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2); ctx.fillStyle = p.gold ? `rgba(244,199,123,${p.life.toFixed(2)})` : `rgba(255,77,141,${p.life.toFixed(2)})`; ctx.fill(); }
-      raf = requestAnimationFrame(loop);
+      const moving = Math.abs(s.target - s.cur) > 0.2 || Math.abs(s.vel) > 0.05 || s.sparks.length;
+      if (moving) raf = requestAnimationFrame(loop); else { s.cur = s.target; }
     };
-    resize(); window.addEventListener('resize', resize); raf = requestAnimationFrame(loop);
+    s.kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
+    resize(); window.addEventListener('resize', resize); s.kick();
     const ro = window.ResizeObserver ? new ResizeObserver(resize) : null; if (ro) ro.observe(root.current);
     return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize); if (ro) ro.disconnect(); };
   }, []); // eslint-disable-line
@@ -60,6 +64,7 @@ export default function Dock({ items, active, badges, hideBadge, onGo }) {
     const s = st.current, c = centerOf(active); if (c == null) return;
     s.target = c; if (s.cur < 0) s.cur = c;
     if (s.click) { s.click = false; spark(c + 0, 74); chime(NOTES[active]); }
+    if (s.kick) s.kick();
   }, [active]); // eslint-disable-line
 
   return (
@@ -73,7 +78,7 @@ export default function Dock({ items, active, badges, hideBadge, onGo }) {
       <nav className="ms-dock-buttons">
         {items.map(([k, label]) => (
           <button key={k} type="button" data-tab={k} className={'ms-dock-btn' + (k === active ? ' active' : '')} aria-current={k === active ? 'page' : undefined}
-            onClick={() => { st.current.click = true; if (k === active) { const c = centerOf(k); if (c != null) { spark(c, 74); chime(NOTES[k]); } st.current.click = false; } onGo(k); }}>
+            onClick={() => { st.current.click = true; if (k === active) { const c = centerOf(k); if (c != null) { spark(c, 74); chime(NOTES[k]); if (st.current.kick) st.current.kick(); } st.current.click = false; } onGo(k); }}>
             <span className="ms-dock-icon">{badges[k] > 0 && !hideBadge(k) && <span className="ms-chat-badge">{badges[k] > 99 ? '99+' : badges[k]}</span>}{ICONS[k]}</span>
             <span className="ms-dock-label">{label}</span>
           </button>

@@ -10,7 +10,7 @@ export function makeSupabase(url, key) {
   const ok = ({ data, error }) => { if (error) throw error; return data; };
   // الدوال بترجع {error} لما في محاولة غريبة (حتى ينحفظ الإنذار)، فمنحوّلها لخطأ
   const rpc = async (fn, args) => { const r = ok(await sb.rpc(fn, args || {})); if (r && typeof r === 'object' && !Array.isArray(r) && r.error) throw new Error(r.error); return r; };
-  let me = null, couple = null, myPhone = null;
+  let me = null, couple = null, myPhone = null, catalogCache = null, adminCache = null, lastHouse = 0, cacheFor = null;
 
   return {
     kind: 'supabase',
@@ -40,27 +40,31 @@ export function makeSupabase(url, key) {
     },
     async logout() { await sb.auth.signOut(); me = null; couple = null; },
 
+    // كل الطلبات بنفس الوقت (رحلة وحدة عالسيرفر بدل 6 ورا بعض)، والأشياء يلي ما بتتغيّر منحفظها
     async load() {
       await this.session();
-      try { await sb.rpc('refresh_plus'); } catch (e) { /* قديم */ }
-      try { await sb.rpc('deliver_due'); } catch (e) { /* قديم */ }
-      const profiles = ok(await sb.from('profiles').select('*'));
+      if (cacheFor !== me) { cacheFor = me; adminCache = null; lastHouse = 0; }
+      const now = Date.now();
+      const housekeeping = now - lastHouse > 300000 ? (lastHouse = now, Promise.all([
+        sb.rpc('refresh_plus').then(() => {}, () => {}), sb.rpc('deliver_due').then(() => {}, () => {})])) : Promise.resolve();
+      const q = (p) => Promise.resolve(p).then((r) => { if (r.error) throw r.error; return r.data || []; });
+      const [profiles, couples, words, owned, claims, catalog, taps, occasions, admin] = await Promise.all([
+        q(sb.from('profiles').select('*')),
+        q(sb.from('couples').select('*')),
+        q(sb.from('words').select('*').order('id')),
+        q(sb.from('owned').select('*')),
+        q(sb.from('claims').select('*')),
+        catalogCache ? catalogCache : q(sb.from('catalog').select('*')).then((r) => (catalogCache = r)),
+        q(sb.from('streak_taps').select('*').eq('day', todayBeirut())),
+        q(sb.from('occasions').select('*').order('date')).catch(() => []),
+        adminCache !== null ? adminCache : sb.rpc('is_admin').then((r) => (adminCache = !!r.data), () => false),
+        housekeeping
+      ]);
       const mine = profiles.find((p) => p.id === me) || null;
       myPhone = mine ? mine.phone : null;
-      couple = mine && mine.couple_id ? ok(await sb.from('couples').select('*').eq('id', mine.couple_id).maybeSingle()) : null;
+      couple = mine && mine.couple_id ? couples.find((c) => c.id === mine.couple_id) || null : null;
       const partner = profiles.find((p) => p.id !== me) || null;
-      const [words, owned, claims, catalog, taps] = await Promise.all([
-        couple ? sb.from('words').select('*').order('id') : { data: [] },
-        sb.from('owned').select('*'),
-        couple ? sb.from('claims').select('*') : { data: [] },
-        sb.from('catalog').select('*'),
-        couple ? sb.from('streak_taps').select('*').eq('day', todayBeirut()) : { data: [] }
-      ].map((p) => Promise.resolve(p).then((r) => { if (r.error) throw r.error; return r.data || []; })));
-      const [occasions, admin] = await Promise.all([
-        couple ? sb.from('occasions').select('*').order('date').then((r) => r.data || []) : [],
-        sb.rpc('is_admin').then((r) => !!r.data, () => false)
-      ]);
-      return { me: mine, partner, couple, words, owned, claims, catalog, taps, occasions, admin };
+      return { me: mine, partner, couple, words: couple ? words : [], owned, claims: couple ? claims : [], catalog, taps: couple ? taps : [], occasions: couple ? occasions : [], admin };
     },
     async messages(limit = 200) {
       if (!couple) return [];

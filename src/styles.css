@@ -461,3 +461,15 @@ textarea.input { padding: 10px 14px; min-height: 84px; resize: vertical; line-he
 
 /* لما التطبيق بالخلفية منوقّف كل الحركات */
 html.bg *, html.bg *::before, html.bg *::after { animation-play-state: paused !important; }
+
+/* ===== السرعة: الحركات الزينة بتمشي كم مرة وبتوقف، والباقي على كرت الشاشة ===== */
+.capf .capt.mq { animation: none !important; will-change: transform; }
+.capf.t5 .capt, .capf.t5 .capt.mq { animation: none !important; background-position: 50% 0; }
+.capf.t3::after, .capf.t4::after, .capf.t5::after { animation-iteration-count: 2 !important; animation-fill-mode: forwards; }
+.capf.t2, .capf.t4, .capf.t5 { will-change: transform, opacity; }
+.ms-liquid-rim-glow { animation-iteration-count: 2 !important; animation-fill-mode: forwards; }
+.ms-dock-btn.active .ico-home, .ms-dock-btn.active .cd1, .ms-dock-btn.active .cd2, .ms-dock-btn.active .cd3, .ms-dock-btn.active .ico-lheart,
+.ms-dock-btn.active .sb1, .ms-dock-btn.active .sb2, .ms-dock-btn.active .sb3, .ms-dock-btn.active .ico-trophy, .ms-dock-btn.active .ico-more { animation-iteration-count: 3 !important; }
+.ms-dock-btn.active .ico-lheart { animation-fill-mode: forwards; }
+.ms-chat-badge { animation-iteration-count: 4 !important; }
+.ms-magnetic-jewel::after { animation-iteration-count: 4 !important; }

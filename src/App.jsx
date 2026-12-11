@@ -275,12 +275,18 @@ export function CapTag({ p, text, w = 160, onClick, small, move }) {
     const id = requestAnimationFrame(() => { const b = box.current, i = inner.current; if (b && i && (move || i.scrollWidth > b.clientWidth + 2)) { const rtl = /^[^A-Za-z]*[\u0590-\u08FF]/.test(tx); setMq(rtl ? [-i.scrollWidth, b.clientWidth] : [b.clientWidth, -i.scrollWidth]); } });
     return () => cancelAnimationFrame(id);
   }, [tx, w, c?.[0], move]);
+  // حركة الكلمة الطويلة بالـ Web Animations: بتمشي على كرت الشاشة وما بتتعّب التلفون
+  useEffect(() => {
+    const el = inner.current; if (!mq || !el || !el.animate) return;
+    const a = el.animate([{ transform: `translateX(${mq[0]}px)` }, { transform: `translateX(${mq[1]}px)` }], { duration: Math.max(6, Math.abs(mq[1] - mq[0]) / 28) * 1000, iterations: Infinity, easing: 'linear' });
+    return () => a.cancel();
+  }, [mq]);
   if (!c) return tx ? <div className={'cap ro' + (small ? ' sm' : '')} onClick={onClick} style={{ cursor: onClick ? 'pointer' : undefined }}>{tx}</div> : null;
   const tier = c[2] / 100, h = w / 3, x = (CAP_IN[c[0]] || 19) + '%';
   return (
     <button type="button" className={'capf t' + tier} onClick={onClick} style={{ backgroundImage: `url(${capImg(c[0])})`, width: w, cursor: onClick ? 'pointer' : 'default' }}>
       <span className={'capin' + (mq ? ' mqb' : '')} ref={box} style={{ left: x, right: x, top: '22%', bottom: '22%' }}>
-        <span ref={inner} className={'capt' + (mq ? ' mq' : '')} dir="auto" style={{ fontSize: Math.max(8, Math.round(h * 0.22)), ...(mq ? { '--d': Math.max(6, Math.abs(mq[1] - mq[0]) / 28) + 's', '--from': mq[0] + 'px', '--to': mq[1] + 'px' } : {}) }}>{tx || '♡'}</span>
+        <span ref={inner} className={'capt' + (mq ? ' mq' : '')} dir="auto" style={{ fontSize: Math.max(8, Math.round(h * 0.22)), }}>{tx || '♡'}</span>
       </span>
     </button>
   );
@@ -351,7 +357,12 @@ export const Chevron = () => <svg width="20" height="20" viewBox="0 0 24 24" fil
 // الكتابة جوّا القلب: بمحل الكتابة تبعه بالظبط، وعلى كذا سطر، والخط بيصغر لحاله ليساع
 function HeartText({ k, text, size }) {
   const [l, tp, w, hh] = HEART_BOX[k] || [22, 36, 56, 26];
-  const lines = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 3);
+  let lines = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 3);
+  // سطر واحد طويل (متل «حسن &فاطمة»): منقسمو لحالو على أسطر
+  if (lines.length === 1 && [...lines[0]].length > 6) {
+    const w = lines[0].replace(/\s*([&+♡❤♥])\s*/g, ' $1 ').split(/\s+/).filter(Boolean);
+    if (w.length > 1) lines = w.length <= 3 ? w : [w[0], w[1], w.slice(2).join(' ')];
+  }
   const bw = (size * w) / 100, bh = (size * hh) / 100;
   const longest = Math.max(1, ...lines.map((x) => [...x].length));
   const fs = Math.max(6, Math.min(bh / (lines.length * 1.18), bw / (longest * 0.6), size * 0.15));
@@ -368,8 +379,8 @@ function Header({ big }) {
   const home = screen === 'home', chat = screen === 'chat';
   // المقاسات حسب عرض الشاشة، حتى ما يطلع شي برّا الطرف
   const vw = Math.min(typeof window !== 'undefined' ? window.innerWidth : 390, 480) - 8;
-  const HS = chat ? 66 : big ? 116 : 50;
-  const S = chat ? 92 : big ? Math.max(96, Math.min(132, Math.floor((vw - HS - 6) / 2) - 4)) : 72;
+  const HS = chat ? 66 : big ? 128 : 50;
+  const S = chat ? 92 : big ? Math.max(98, Math.min(132, Math.floor((vw - HS - 6) / 2) - 4)) : 72;
   const capW = Math.min(S + 34, Math.floor(vw / 2) - 8);
   const mine = taps.some((x) => x.user_id === me.id), his = taps.some((x) => x.user_id === partner?.id);
   const full = mine && his;

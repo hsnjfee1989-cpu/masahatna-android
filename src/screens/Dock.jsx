@@ -63,6 +63,8 @@ export default function Dock({ items, active, badges, hideBadge, onGo }) {
   useEffect(() => {
     const s = st.current, c = centerOf(active); if (c == null) return;
     s.target = c; if (s.cur < 0) s.cur = c;
+    // لمعة الحفّة بتمشي مرتين بس بعد كل تنقيل
+    const g = rimG.current; if (g) { g.style.animation = 'none'; void g.getBoundingClientRect(); g.style.animation = ''; }
     if (s.click) { s.click = false; spark(c + 0, 74); chime(NOTES[active]); }
     if (s.kick) s.kick();
   }, [active]); // eslint-disable-line

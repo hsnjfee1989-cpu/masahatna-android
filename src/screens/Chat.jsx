@@ -39,7 +39,9 @@ export default function Chat() {
   useEffect(() => { setTimeout(toBottom, 30); }, [msgs.length]);
   // الرسايل يلي ما انقرت: منحفظ آخر مرة فتحت الشات قبل ما ينفتح، ومنحط خط وزر بياخدك لعندها
   const [seenAt] = useState(() => { try { return localStorage.getItem('mz-seen-chat-' + data.me.id) || ''; } catch { return ''; } });
-  const unread = msgs.filter((m) => m.sender !== data.me.id && !m.deleted && m.kind !== 'love' && m.created_at > seenAt);
+  // رسالة الحب بتضل «ما انقرت» لحتى تفتحها، والباقي حسب آخر مرة فتحت الشات
+  const [opAtMount] = useState(() => opened());
+  const unread = msgs.filter((m) => m.sender !== data.me.id && !m.deleted && (m.kind === 'love' ? !opAtMount.includes(m.id) : m.created_at > seenAt));
   const firstUnread = unread.length ? unread[0].id : null;
   const [chip, setChip] = useState(true);
   const goUnread = () => { const el = document.getElementById('unread-mark'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); setChip(false); };

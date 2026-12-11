@@ -42,5 +42,5 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: مساحتنا ${{ github.run_number }}
+          name: Masahatna ${{ github.run_number }}
           files: masahatna-${{ github.run_number }}.apk

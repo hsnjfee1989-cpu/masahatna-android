@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">مساحتنا</string>
+    <string name="title_activity_main">مساحتنا</string>
+    <string name="package_name">app.masahatna</string>
+    <string name="custom_url_scheme">app.masahatna</string>
+</resources>

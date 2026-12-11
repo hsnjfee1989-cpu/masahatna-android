@@ -1,0 +1,12 @@
+{
+  "appId": "app.masahatna",
+  "appName": "مساحتنا",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#140b14",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 0 }
+  }
+}

@@ -1,0 +1,8 @@
+/config.js
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
+/a/*
+  Cache-Control: public, max-age=2592000
+/v/*
+  Cache-Control: public, max-age=2592000

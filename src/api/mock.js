@@ -264,6 +264,7 @@ export function makeMock() {
       delete d.profiles[me]; delete d.users[me]; d.e2e = (d.e2e || []).filter((k) => k.user_id !== me);
       save(d, { t: 'refresh', cid }); me = null; sessionStorage.removeItem('mz-mock-uid'); return { ok: true };
     },
+    async ping() { await new Promise((r) => setTimeout(r, 30)); return true; },
     async supportSend(text) { const d = db(); const p = d.profiles[me]; d.support = d.support || []; if (!String(text || '').trim()) fail('empty'); d.support.push({ id: d.seq++, user_id: me, name: p.name, phone: p.phone, body: String(text).trim().slice(0, 1000), done: false, created_at: new Date().toISOString() }); save(d); return { ok: true }; },
     async adminSupport(all) { const d = db(); return (d.support || []).filter((x) => all || !x.done).slice().reverse(); },
     async adminSupportDone(id) { const d = db(); const x = (d.support || []).find((y) => y.id === id); if (x) x.done = true; save(d); },

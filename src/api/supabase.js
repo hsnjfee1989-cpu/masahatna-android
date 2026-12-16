@@ -86,6 +86,7 @@ export function makeSupabase(url, key) {
       const r = await sb.auth.updateUser({ password: pass(myPhone, newPin) }); if (r.error) throw r.error;
       await rpc('set_pin6'); return true;
     },
+    async ping() { const r = await sb.rpc('is_admin'); if (r.error) throw r.error; return true; },
     supportSend: (text) => rpc('support_send', { p_text: text }),
     adminSupport: (all) => rpc('admin_support', { p_all: !!all }),
     adminSupportDone: (id) => rpc('admin_support_done', { p_id: id }),

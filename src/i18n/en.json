@@ -677,5 +677,13 @@
 "مرحبا، أنا {n} من مساحتنا": "Hi, I'm {n} from Masahatna",
 "مرحبا، نسيت رمز الدخول لمساحتنا. رقمي: {p}": "Hi, I forgot my Masahatna PIN. My number: {p}",
 "نسيت الرمز؟ تواصل معنا": "Forgot your PIN? Contact us",
-"وصلتنا رسالتك، منرد عليك عالواتساب": "Got your message, we'll reply on WhatsApp"
+"وصلتنا رسالتك، منرد عليك عالواتساب": "Got your message, we'll reply on WhatsApp",
+"فحص السرعة": "Speed test",
+"ابدأ الفحص": "Run test",
+"السيرفر (أسرع رد)": "Server (fastest)",
+"السيرفر (معدّل)": "Server (average)",
+"تحميل الصفحة الرئيسية": "Home data load",
+"الرسايل ({n})": "Messages ({n})",
+"سلاسة الشاشة": "Screen smoothness",
+"قوة التلفون": "Phone power"
 }

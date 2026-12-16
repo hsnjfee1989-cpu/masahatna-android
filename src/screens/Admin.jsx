@@ -4,6 +4,7 @@ import { t } from '../i18n/index.js';
 import { niceError } from '../api/common.js';
 import { Gem } from '../App.jsx';
 import { CAPS } from '../lib/catalog.js';
+import { isNative } from '../lib/native.js';
 
 const KIND = { frame: 'إطارات', heart: 'قلوب', stk: 'حزم ستيكرات', gift: 'هدايا', love: 'رسايل حب', streak: 'رجعة Streak', plus: 'Plus (تجربة)', occasion: 'مناسبات' };
 
@@ -71,6 +72,7 @@ export default function Admin() {
           <button className={'pill ' + (u.locked ? '' : 'soft')} style={{ minHeight: 34, fontSize: 12 }} onClick={async () => { try { await api.adminUnlock(u.id); say(t('انفتح الحساب')); load(); } catch (e) { say(niceError(e)); } }}>{u.locked ? t('فك القفل') : t('صفّر')}</button>
         </div>)}
       </div>}
+      <SpeedTest />
       <Support />
       <Users total={s.users} />
       <PushTest />
@@ -119,6 +121,44 @@ function Users({ total }) {
         {busy && <div className="spin" />}
         {!busy && list.length < count && <button className="pill soft" style={{ marginTop: 8 }} onClick={() => fetch(false)}>{t('اعرض أكتر')}</button>}
       </>}
+    </div>
+  );
+}
+
+// فحص السرعة: بيقيس السيرفر والتلفون، لنعرف وين البطء بالظبط
+function SpeedTest() {
+  const { api } = useApp();
+  const [r, setR] = useState(null); const [busy, setBusy] = useState(false);
+  const ms = (x) => Math.round(x) + ' ms';
+  const time = async (fn) => { const t0 = performance.now(); await fn(); return performance.now() - t0; };
+  const run = async () => {
+    setBusy(true); const o = {};
+    try {
+      const pings = []; for (let i = 0; i < 3; i++) pings.push(await time(() => api.ping()));
+      o.ping = Math.min(...pings); o.pingAvg = pings.reduce((a, b) => a + b, 0) / 3;
+      o.load = await time(() => api.load());
+      let n = 0; o.msgs = await time(async () => { n = (await api.messages()).length; }); o.n = n;
+      o.fps = await new Promise((res) => { let f = 0; const s0 = performance.now(); const tick = () => { f++; if (performance.now() - s0 < 2000) requestAnimationFrame(tick); else res(f / 2); }; requestAnimationFrame(tick); });
+      const t1 = performance.now(); let x = 0; for (let i = 0; i < 2e6; i++) x += Math.sqrt(i); o.cpu = performance.now() - t1 + (x < 0 ? 1 : 0);
+    } catch (e) { o.err = niceError(e); }
+    o.dev = `${isNative() ? 'APK' : 'Web'} · ${navigator.hardwareConcurrency || '?'} cores · ${navigator.deviceMemory || '?'} GB`;
+    setR(o); setBusy(false);
+  };
+  const row = (l, v, good, bad, raw) => <div className="between" style={{ fontSize: 13, padding: '3px 0' }}><span>{l}</span><b style={{ color: raw == null ? undefined : raw <= good ? '#2F855A' : raw >= bad ? '#C53030' : '#B7791F' }}>{v}</b></div>;
+  return (
+    <div className="card" style={{ padding: 14 }}>
+      <div className="between"><div className="ttl" style={{ fontSize: 16 }}>⚡ {t('فحص السرعة')}</div>
+        <button className="pill" style={{ minHeight: 32, fontSize: 12 }} disabled={busy} onClick={run}>{busy ? t('لحظة...') : t('ابدأ الفحص')}</button></div>
+      {r && <div style={{ marginTop: 8 }}>
+        {r.err && <div className="err">{r.err}</div>}
+        {row(t('السيرفر (أسرع رد)'), ms(r.ping), 150, 500, r.ping)}
+        {row(t('السيرفر (معدّل)'), ms(r.pingAvg), 200, 600, r.pingAvg)}
+        {row(t('تحميل الصفحة الرئيسية'), ms(r.load), 400, 1500, r.load)}
+        {row(t('الرسايل ({n})', { n: r.n }), ms(r.msgs), 500, 2000, r.msgs)}
+        {row(t('سلاسة الشاشة'), Math.round(r.fps) + ' fps', 999, 0, null)}
+        {row(t('قوة التلفون'), ms(r.cpu), 40, 150, r.cpu)}
+        <div className="mut" style={{ fontSize: 11, marginTop: 4 }} dir="ltr">{r.dev}</div>
+      </div>}
     </div>
   );
 }

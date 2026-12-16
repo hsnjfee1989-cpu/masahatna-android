@@ -62,6 +62,10 @@ export function makeMock() {
     },
     async logout() { me = null; sessionStorage.removeItem('mz-mock-uid'); },
     async load() {
+      let plusGrant = false;
+      { const d0 = db(); const q = d0.profiles[me];
+        if (q && q.plus && ['month', 'year'].includes(q.plus_kind) && (!q.plus_grant_at || Date.now() - new Date(q.plus_grant_at) > 30 * 864e5)) {
+          q.coins += 10000; q.gems += 500; q.plus_grant_at = new Date().toISOString(); save(d0); plusGrant = true; } }
       const d = db(); const p = d.profiles[me] || null; const cid = p && p.couple_id;
       const c = cid ? d.couples[cid] : null; const pid = partnerOf(d);
       return {
@@ -70,7 +74,7 @@ export function makeMock() {
         owned: d.owned.filter((o) => o.owner === me || o.owner === cid),
         claims: d.claims.filter((x) => x.couple_id === cid),
         catalog, taps: d.taps.filter((t) => t.couple_id === cid && t.day === todayBeirut()),
-        occasions: d.occ.filter((o) => o.couple_id === cid).sort((a, b) => (a.date < b.date ? -1 : 1)), admin: !!(p && p.phone === '96171292988')
+        occasions: d.occ.filter((o) => o.couple_id === cid).sort((a, b) => (a.date < b.date ? -1 : 1)), admin: !!(p && p.phone === '96171292988'), plusGrant
       };
     },
     async messages() { const d = db(); return d.messages.filter((m) => m.couple_id === myCouple(d)); },

@@ -79,7 +79,12 @@ export default function App() {
     clearTimeout(toastT.current);
     if (!plus) toastT.current = setTimeout(() => setToast(null), 4500);
   }, []);
-  const refresh = useCallback(async () => { const d = await api.load(); setData(d); return d; }, []);
+  const refresh = useCallback(async () => {
+    let d = await api.load();
+    // هدية Plus الشهرية: منعيد التحميل لتبين العملات الجديدة، ومنخبّر المستخدم
+    if (d && d.plusGrant) { d = await api.load(); setToast({ text: t('👑 وصلتك هدية Plus الشهرية: 500 جوهرة و10,000 عملة'), plus: false }); setTimeout(() => setToast(null), 6000); }
+    setData(d); return d;
+  }, []);
   const loadMsgs = useCallback(async () => setMsgs(await api.messages()), []);
   const changeLang = useCallback(async (l) => { applyLang(l); setLangTick((x) => x + 1); if (data?.me) api.updateMe({ lang: l }).catch(() => {}); }, [data?.me]);
 
@@ -144,10 +149,13 @@ export default function App() {
   }, []);
 
   const watchAd = useCallback(async (label) => {
+    // مشترك Plus: كل شي بينفتح بإعلان بينفتحلو بلا إعلان
+    if (plusRef.current) return true;
     if (isNative()) { const r = await showRewarded(!!adminRef.current).catch(() => null); if (r !== null) return r; }
     return new Promise((resolve) => setOverlay({ sec: 5, label: label || t('المكافأة'), resolve }));
   }, []);
   const adminRef = useRef(false); adminRef.current = !!data?.admin;
+  const plusRef = useRef(false); plusRef.current = !!data?.me?.plus;
   useEffect(() => {
     if (!overlay || overlay.sec <= 0) return;
     const tm = setTimeout(() => setOverlay((o) => (o ? { ...o, sec: o.sec - 1 } : o)), 1000);
@@ -359,8 +367,11 @@ export const Chevron = () => <svg width="20" height="20" viewBox="0 0 24 24" fil
 function HeartText({ k, text, size }) {
   const [l, tp, w, hh] = HEART_BOX[k] || [22, 36, 56, 26];
   let lines = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 3);
-  // سطر واحد طويل (متل «حسن &فاطمة»): منقسمو لحالو على أسطر
-  if (lines.length === 1 && [...lines[0]].length > 6) {
+  // محل الكتابة عريض (شريطة) → سطر واحد. محل طويل أو مربّع (لوحة) → أسطر
+  const wide = w / hh >= 2.4;
+  if (wide && lines.length > 1) lines = [lines.join(' ')];
+  // سطر واحد طويل (متل «حسن &فاطمة») بمحل طويل: منقسمو لحالو على أسطر
+  if (!wide && lines.length === 1 && [...lines[0]].length > 6) {
     const w = lines[0].replace(/\s*([&+♡❤♥])\s*/g, ' $1 ').split(/\s+/).filter(Boolean);
     if (w.length > 1) lines = w.length <= 3 ? w : [w[0], w[1], w.slice(2).join(' ')];
   }

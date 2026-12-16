@@ -46,9 +46,9 @@ export function makeSupabase(url, key) {
       if (cacheFor !== me) { cacheFor = me; adminCache = null; lastHouse = 0; }
       const now = Date.now();
       const housekeeping = now - lastHouse > 300000 ? (lastHouse = now, Promise.all([
-        sb.rpc('refresh_plus').then(() => {}, () => {}), sb.rpc('deliver_due').then(() => {}, () => {})])) : Promise.resolve();
+        sb.rpc('refresh_plus').then((r) => !!(r.data && r.data.granted), () => false), sb.rpc('deliver_due').then(() => {}, () => {})]).then((x) => x[0])) : Promise.resolve(false);
       const q = (p) => Promise.resolve(p).then((r) => { if (r.error) throw r.error; return r.data || []; });
-      const [profiles, couples, words, owned, claims, catalog, taps, occasions, admin] = await Promise.all([
+      const [profiles, couples, words, owned, claims, catalog, taps, occasions, admin, plusGrant] = await Promise.all([
         q(sb.from('profiles').select('*')),
         q(sb.from('couples').select('*')),
         q(sb.from('words').select('*').order('id')),
@@ -64,7 +64,7 @@ export function makeSupabase(url, key) {
       myPhone = mine ? mine.phone : null;
       couple = mine && mine.couple_id ? couples.find((c) => c.id === mine.couple_id) || null : null;
       const partner = profiles.find((p) => p.id !== me) || null;
-      return { me: mine, partner, couple, words: couple ? words : [], owned, claims: couple ? claims : [], catalog, taps: couple ? taps : [], occasions: couple ? occasions : [], admin };
+      return { me: mine, partner, couple, words: couple ? words : [], owned, claims: couple ? claims : [], catalog, taps: couple ? taps : [], occasions: couple ? occasions : [], admin, plusGrant };
     },
     async messages(limit = 200) {
       if (!couple) return [];

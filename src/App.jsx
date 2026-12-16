@@ -144,9 +144,10 @@ export default function App() {
   }, []);
 
   const watchAd = useCallback(async (label) => {
-    if (isNative()) { const r = await showRewarded().catch(() => null); if (r !== null) return r; }
+    if (isNative()) { const r = await showRewarded(!!adminRef.current).catch(() => null); if (r !== null) return r; }
     return new Promise((resolve) => setOverlay({ sec: 5, label: label || t('المكافأة'), resolve }));
   }, []);
+  const adminRef = useRef(false); adminRef.current = !!data?.admin;
   useEffect(() => {
     if (!overlay || overlay.sec <= 0) return;
     const tm = setTimeout(() => setOverlay((o) => (o ? { ...o, sec: o.sec - 1 } : o)), 1000);

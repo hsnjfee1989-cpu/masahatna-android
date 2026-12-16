@@ -27,7 +27,7 @@
         <!-- AdMob: رقم التطبيق (هلق رقم التجربة من Google) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="ca-app-pub-1357887371974292~5128985709" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
